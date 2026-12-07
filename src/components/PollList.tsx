@@ -66,9 +66,14 @@ const PollList = ({ refreshKey, isAdmin }: PollListProps) => {
 
     const pollIds = pollsData.map((p) => p.id);
 
-    const [{ data: optionsData }, { data: votesData }] = await Promise.all([
+    // Students get nameless results, and only for polls they have voted in; admins read the votes with names.
+    const [{ data: optionsData }, votesData] = await Promise.all([
       supabase.from("poll_options").select("*").in("poll_id", pollIds).order("sort_order"),
-      supabase.from("poll_votes").select("option_id, user_id, free_text, poll_id").in("poll_id", pollIds),
+      isAdmin
+        ? supabase.from("poll_votes").select("option_id, user_id, free_text, poll_id").in("poll_id", pollIds).then((r) => r.data)
+        : supabase.rpc("poll_results", { p_poll_ids: pollIds }).then((r) =>
+            (r.data ?? []).map((v) => ({ option_id: v.option_id, poll_id: v.poll_id, free_text: v.free_text, user_id: v.mine ? user.id : "" })),
+          ),
     ]);
 
     // Fetch profiles for voter names (admin only)

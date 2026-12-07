@@ -162,6 +162,7 @@ export type Database = {
           id: string
           messages: NonNullable<Json>
           updated_at: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -169,12 +170,14 @@ export type Database = {
           id?: string
           messages?: NonNullable<Json>
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           messages?: NonNullable<Json>
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -653,6 +656,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      poll_results: {
+        Args: { p_poll_ids: string[] }
+        Returns: {
+          free_text: string
+          mine: boolean
+          option_id: string
+          poll_id: string
+        }[]
       }
       turing_admin: {
         Args: { p_action: string; p_test?: string }
