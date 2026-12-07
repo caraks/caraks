@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -156,6 +156,7 @@ const TuringGuestPage = () => {
   };
   const chat = state?.kind === "peer" ? [...(state.messages ?? []), ...(pendingText ? [{ id: "pending", mine: true, content: pendingText }] : [])] : messages.map((m, i) => ({ id: String(i), mine: m.role === "user", content: m.content }));
   const lastMine = chat.map((m) => m.mine).lastIndexOf(true);
+  const typing = input.length > 0;
   const waitingForPartner = running && !sending && !myTurn && !outOfMessages;
   return (
     <div className="min-h-screen bg-background starry-sky text-foreground">
@@ -173,15 +174,24 @@ const TuringGuestPage = () => {
         ) : <>
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">{state.name}</h2><span className="text-sm text-muted-foreground">{state.status === "registration" ? "Angemeldet" : state.status === "running" ? "Test läuft" : "Test beendet"}</span></div>
           {state.status === "registration" ? <div className="flex gap-3 items-center border-t border-border py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /><p>Angemeldet. Warte auf den Start des Turing Tests…</p></div> : <>
+            {finished ? <section aria-labelledby="guess-title" className="min-h-[60vh] flex flex-col items-center justify-center gap-8 text-center">
+              {state.guess ? <p role="status" id="guess-title" className="text-xl">Danke! Deine Antwort wurde gespeichert: {state.guess === "bot" ? "Ja" : "Nein"}.</p> : <>
+                <h3 id="guess-title" className="text-3xl sm:text-4xl font-semibold">Ist das Chatbot?</h3>
+                <div className="flex gap-4">
+                  <Button size="lg" className="min-w-28" disabled={busy} onClick={() => void answer("bot")}>Ja</Button>
+                  <Button size="lg" variant="outline" className="min-w-28" disabled={busy} onClick={() => void answer("human")}>Nein</Button>
+                </div>
+              </>}
+            </section> : <>
             <SpeakingAvatar speaking={sending} />
             <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
               <h3 className="text-sm font-semibold">Turing Test</h3>
               <div className="max-h-[420px] min-h-[120px] overflow-y-auto space-y-3">
-                {chat.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{finished ? "Das Gespräch ist beendet." : myTurn ? "Schreibe die erste Nachricht." : "Dein Gesprächspartner schreibt die erste Nachricht."}</p>}
+                {chat.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{myTurn ? "Schreibe die erste Nachricht." : "Dein Gesprächspartner schreibt die erste Nachricht."}</p>}
                 {chat.map((m, i) => <div key={m.id} className={`flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
                   <span className="text-[10px] text-muted-foreground mb-1">{m.mine ? "Sie" : "Gesprächspartner"}</span>
                   <div className={`rounded-lg px-3 py-2 max-w-[85%] min-w-0 break-words text-sm ${sending && i === lastMine ? "animate-pulse opacity-60 " : ""}${m.mine ? "bg-primary text-primary-foreground whitespace-pre-wrap" : "bg-muted text-foreground prose prose-sm dark:prose-invert"}`}>
-                    {m.mine || state.kind === "peer" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{m.content}</ReactMarkdown>}
+                    {messageHidden(i, chat.length, typing) ? HIDDEN_MESSAGE : m.mine || state.kind === "peer" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{m.content}</ReactMarkdown>}
                   </div>
                   {sending && i === lastMine && <span role="status" className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Wird gesendet…</span>}
                 </div>)}
@@ -191,15 +201,9 @@ const TuringGuestPage = () => {
                 <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={!canSend} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
                 <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={!input.trim() || !canSend} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
               </div>
-              {running && state.message_limit != null && !finished && <p className="text-xs text-muted-foreground">Deine Nachrichten: {Math.min(sentByMe, state.message_limit)} von {state.message_limit}</p>}
+              {running && state.message_limit != null && <p className="text-xs text-muted-foreground">Deine Nachrichten: {Math.min(sentByMe, state.message_limit)} von {state.message_limit}</p>}
             </div>
-            {finished && (state.guess ? <p role="status" className="border-t border-border pt-6">Danke! Deine Antwort wurde gespeichert: {state.guess === "bot" ? "Chatbot" : "Mensch"}.</p> : <section aria-labelledby="guess-title" className="border-t border-border pt-6 space-y-4">
-              <h3 id="guess-title" className="text-lg font-semibold">Das Gespräch ist beendet. Hast du mit einem Chatbot gesprochen?</h3>
-              <div className="flex flex-wrap gap-3">
-                <Button disabled={busy} onClick={() => void answer("bot")}>Ja, mit einem Chatbot</Button>
-                <Button variant="outline" disabled={busy} onClick={() => void answer("human")}>Nein, mit einem Menschen</Button>
-              </div>
-            </section>)}
+            </>}
           </>}
         </>}
       </main>

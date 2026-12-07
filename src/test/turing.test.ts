@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
 
 describe("Turing guest registration", () => {
   it("requires a participant name", () => {
@@ -63,6 +63,19 @@ describe("Turing chat pauses", () => {
     expect(botReplyWait(1500)).toBe(5500);
     expect(botReplyWait(7000)).toBe(0);
     expect(botReplyWait(12000)).toBe(0);
+  });
+});
+
+describe("Turing chat hides earlier messages", () => {
+  it("replaces every message except the last one with ******", () => {
+    expect(HIDDEN_MESSAGE).toBe("******");
+    expect(messageHidden(0, 3, false)).toBe(true);
+    expect(messageHidden(1, 3, false)).toBe(true);
+    expect(messageHidden(2, 3, false)).toBe(false);
+  });
+  it("hides the last message too once the participant starts typing", () => {
+    expect(messageHidden(2, 3, true)).toBe(true);
+    expect(messageHidden(0, 1, true)).toBe(true);
   });
 });
 

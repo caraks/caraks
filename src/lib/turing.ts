@@ -23,6 +23,9 @@ export const MIN_BOT_REPLY_MS = 7000;
 export const MIN_QUESTION_WAIT_MS = 3000;
 export const MAX_QUESTION_WAIT_MS = 8000;
 export const questionWait = (random = Math.random()) => Math.round(MIN_QUESTION_WAIT_MS + random * (MAX_QUESTION_WAIT_MS - MIN_QUESTION_WAIT_MS));
+/** Against cheating only the newest message is readable; once the participant starts typing, that one is hidden too. */
+export const HIDDEN_MESSAGE = "******";
+export const messageHidden = (index: number, total: number, typing: boolean) => typing || index < total - 1;
 export const botReplyWait = (elapsedMs: number) => Math.max(0, MIN_BOT_REPLY_MS - elapsedMs);
 /** Group A talks to the chatbot, group B to another person. */
 export const guessCorrect = (p: Pick<Participant, "grp" | "guess">) =>
