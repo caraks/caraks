@@ -591,6 +591,7 @@ export type Database = {
       }
       turing_tests: {
         Row: {
+          bot_context: string
           created_at: string
           created_by: string
           id: string
@@ -598,12 +599,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bot_context?: string
           created_at?: string
           created_by: string
           id?: string
           status?: string
         }
         Update: {
+          bot_context?: string
           created_at?: string
           created_by?: string
           id?: string
@@ -659,6 +662,10 @@ export type Database = {
       turing_is_pair_member: {
         Args: { _pair_id: string; _user_id: string }
         Returns: boolean
+      }
+      turing_set_context: {
+        Args: { p_context: string; p_test: string }
+        Returns: Json
       }
     }
     Enums: {

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, Loader2, Play, Plus, Square, Users } from "lucide-react";
+import { Copy, ExternalLink, Loader2, Play, Plus, Save, Square, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useUserRole } from "@/hooks/useUserRole";
-import { adminAction, testLink, validTestId, type TuringTest } from "@/lib/turing";
+import { adminAction, MAX_BOT_CONTEXT_LENGTH, testLink, validTestId, type TuringTest } from "@/lib/turing";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -14,6 +15,7 @@ const TuringTestSection = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
+  const [contextDraft, setContextDraft] = useState("");
   const refresh = useCallback(async () => {
     try {
       const data = await adminAction("list");
@@ -28,17 +30,18 @@ const TuringTestSection = () => {
     const interval = setInterval(() => void refresh(), 3000);
     return () => clearInterval(interval);
   }, [loading, isAdmin, refresh]);
-  const act = async (action: "create" | "start" | "stop") => {
+  const act = async (action: "create" | "start" | "stop" | "save_context") => {
     setBusy(true);
     try {
-      const data = await adminAction(action, selected ?? undefined);
+      const data = await adminAction(action, selected ?? undefined, contextDraft);
       setTests(data.tests);
       if (data.created_id) setSelected(data.created_id);
-      toast.success(action === "create" ? "Test erstellt" : action === "start" ? "Test gestartet" : "Test beendet");
+      toast.success(action === "create" ? "Test erstellt" : action === "start" ? "Test gestartet" : action === "stop" ? "Test beendet" : "Kontext gespeichert");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Aktion fehlgeschlagen"); }
     finally { setBusy(false); }
   };
   const test = tests.find((t) => t.id === selected);
+  useEffect(() => { setContextDraft(test?.bot_context ?? ""); }, [test?.id, test?.bot_context]);
   if (loading) return <Loader2 className="animate-spin text-primary" />;
   if (!isAdmin) return <form className="space-y-4" onSubmit={(e) => {
     e.preventDefault();
@@ -88,6 +91,24 @@ const TuringTestSection = () => {
           />
         </div>
       </div>
+      <section className="border-t border-border pt-5 space-y-3">
+        <div>
+          <label htmlFor="turing-bot-context" className="text-sm font-medium">Chatbot-Kontext</label>
+          <p className="text-sm text-muted-foreground mt-1">Aktuelle Informationen für den Chatbot, z. B. Wetter oder Anzahl der anwesenden Personen. Menschliche Gesprächspartner erhalten diesen Kontext nicht.</p>
+        </div>
+        <Textarea
+          id="turing-bot-context"
+          value={contextDraft}
+          onChange={(e) => setContextDraft(e.target.value)}
+          maxLength={MAX_BOT_CONTEXT_LENGTH}
+          placeholder={"Aktuelles Wetter in Frankfurt: 8 °C und Regen\nAnwesende Schüler: 24"}
+          className="min-h-[140px] resize-y"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">{contextDraft.length} / {MAX_BOT_CONTEXT_LENGTH} Zeichen</span>
+          <Button size="sm" disabled={busy || contextDraft === test.bot_context} onClick={() => void act("save_context")}><Save className="w-4 h-4 mr-2" />Kontext speichern</Button>
+        </div>
+      </section>
       <section className="border-t border-border pt-5 space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <h3 className="font-semibold flex gap-2 items-center"><Users className="w-4 h-4 text-primary" />Angemeldet: {test.participants.length}</h3>

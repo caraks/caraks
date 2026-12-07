@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { guestAction, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { chatbotSystemPrompt, guestAction, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -83,7 +83,7 @@ const TuringGuestPage = () => {
         const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/explain-chat`, {
           method: "POST", signal: controller.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
-          body: JSON.stringify({ messages: next, systemContext: prompt }),
+          body: JSON.stringify({ messages: next, systemContext: chatbotSystemPrompt(prompt, state.bot_context) }),
         });
         if (!response.ok || !response.body) throw new Error("Antwort konnte nicht geladen werden. Bitte später erneut versuchen.");
         const reader = response.body.getReader();
