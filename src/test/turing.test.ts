@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { chatFinished, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
 
 describe("Turing guest registration", () => {
   it("requires a participant name", () => {
@@ -25,5 +25,38 @@ describe("Turing chatbot context", () => {
 
   it("limits admin context to 8000 characters", () => {
     expect(MAX_BOT_CONTEXT_LENGTH).toBe(8000);
+  });
+});
+
+describe("Turing message limit", () => {
+  it("stops the chat once the total number of messages reaches the admin's limit", () => {
+    expect(chatFinished("running", 9, 10)).toBe(false);
+    expect(chatFinished("running", 10, 10)).toBe(true);
+  });
+  it("stops the chat when the admin ends the test", () => {
+    expect(chatFinished("ended", 0, 10)).toBe(true);
+    expect(chatFinished("registration", 50, 10)).toBe(false);
+  });
+  it("accepts only whole limits from 1 to 200", () => {
+    expect(validMessageLimit(0)).toBe(false);
+    expect(validMessageLimit(2.5)).toBe(false);
+    expect(validMessageLimit(200)).toBe(true);
+    expect(validMessageLimit(201)).toBe(false);
+  });
+});
+
+describe("Turing results for the admin", () => {
+  const anna = { id: "1", name: "Anna", grp: "B" as const, pair_id: "p", guess: "bot" as const };
+  const ben = { id: "2", name: "Ben", grp: "B" as const, pair_id: "p", guess: "human" as const };
+  const cem = { id: "3", name: "Cem", grp: "A" as const, pair_id: null, guess: null };
+  it("shows which person each paired participant talks to", () => {
+    expect(partnerOf(anna, [anna, ben, cem])?.name).toBe("Ben");
+    expect(partnerOf(cem, [anna, ben, cem])).toBeNull();
+  });
+  it("marks a guess right only when it matches the real partner", () => {
+    expect(guessCorrect(anna)).toBe(false);
+    expect(guessCorrect(ben)).toBe(true);
+    expect(guessCorrect({ grp: "A", guess: "bot" })).toBe(true);
+    expect(guessCorrect(cem)).toBeNull();
   });
 });

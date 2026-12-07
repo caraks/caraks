@@ -490,6 +490,8 @@ export type Database = {
         Row: {
           created_at: string
           grp: string | null
+          guess: string | null
+          guessed_at: string | null
           id: string
           name: string
           pair_id: string | null
@@ -500,6 +502,8 @@ export type Database = {
         Insert: {
           created_at?: string
           grp?: string | null
+          guess?: string | null
+          guessed_at?: string | null
           id?: string
           name: string
           pair_id?: string | null
@@ -509,6 +513,8 @@ export type Database = {
         Update: {
           created_at?: string
           grp?: string | null
+          guess?: string | null
+          guessed_at?: string | null
           id?: string
           name?: string
           pair_id?: string | null
@@ -595,6 +601,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          message_limit: number
           status: string
         }
         ComputedFields: never
@@ -603,6 +610,7 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
+          message_limit?: number
           status?: string
         }
         Update: {
@@ -610,6 +618,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          message_limit?: number
           status?: string
         }
         Relationships: []
@@ -665,6 +674,10 @@ export type Database = {
       }
       turing_set_context: {
         Args: { p_context: string; p_test: string }
+        Returns: Json
+      }
+      turing_set_limit: {
+        Args: { p_limit: number; p_test: string }
         Returns: Json
       }
     }

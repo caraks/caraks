@@ -15,6 +15,13 @@
       "when": 1796647000309,
       "tag": "0001_add_turing_chatbot_context",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796648019422,
+      "tag": "0002_turing_message_limit_and_guess",
+      "breakpoints": true
     }
   ]
 }

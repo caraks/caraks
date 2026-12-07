@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { chatbotSystemPrompt, guestAction, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { chatFinished, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -66,9 +66,18 @@ const TuringGuestPage = () => {
     finally { setBusy(false); }
   };
 
+  const chatLength = state?.kind === "peer" ? state.messages?.length ?? 0 : messages.length;
+  const finished = !!state && !!state.kind && !busy && chatFinished(state.status, chatLength, state.message_limit);
+  const answer = async (guess: Guess) => {
+    if (!token || busy) return;
+    setBusy(true);
+    try { setState(await guestAction("guess", testId, token, undefined, guess)); }
+    catch { toast.error("Antwort konnte nicht gespeichert werden. Bitte erneut versuchen."); }
+    finally { setBusy(false); }
+  };
   const send = async () => {
     const text = input.trim();
-    if (!text || busy || !token || state?.status !== "running") return;
+    if (!text || busy || !token || state?.status !== "running" || finished) return;
     setBusy(true);
     try {
       if (state.kind === "peer") {
@@ -78,6 +87,7 @@ const TuringGuestPage = () => {
         const next: Message[] = [...messages, { role: "user", content: text }];
         setMessages(next);
         setInput("");
+        if (state.message_limit != null && next.length >= state.message_limit) return;
         const controller = new AbortController();
         abort.current = controller;
         const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/explain-chat`, {
@@ -131,7 +141,7 @@ const TuringGuestPage = () => {
             <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
               <h3 className="text-sm font-semibold">Turing Test</h3>
               <div className="max-h-[420px] min-h-[120px] overflow-y-auto space-y-3">
-                {chat.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{state.status === "running" ? "Schreibe die erste Nachricht." : "Der Test ist beendet."}</p>}
+                {chat.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{!finished ? "Schreibe die erste Nachricht." : "Das Gespräch ist beendet."}</p>}
                 {chat.map((m) => <div key={m.id} className={`flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
                   <span className="text-[10px] text-muted-foreground mb-1">{m.mine ? "Sie" : "Gesprächspartner"}</span>
                   <div className={`rounded-lg px-3 py-2 max-w-[85%] min-w-0 break-words text-sm ${m.mine ? "bg-primary text-primary-foreground whitespace-pre-wrap" : "bg-muted text-foreground prose prose-sm dark:prose-invert"}`}>
@@ -141,10 +151,18 @@ const TuringGuestPage = () => {
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}<div ref={bottom} />
               </div>
               <div className="flex gap-2">
-                <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={state.status !== "running"} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-                <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={busy || !input.trim() || state.status !== "running"} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
+                <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={state.status !== "running" || finished} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
+                <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={busy || !input.trim() || state.status !== "running" || finished} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
               </div>
+              {state.status === "running" && state.message_limit != null && !finished && <p className="text-xs text-muted-foreground">Nachricht {Math.min(chatLength, state.message_limit)} von {state.message_limit}</p>}
             </div>
+            {finished && (state.guess ? <p role="status" className="border-t border-border pt-6">Danke! Deine Antwort wurde gespeichert: {state.guess === "bot" ? "Chatbot" : "Mensch"}.</p> : <section aria-labelledby="guess-title" className="border-t border-border pt-6 space-y-4">
+              <h3 id="guess-title" className="text-lg font-semibold">Das Gespräch ist beendet. Hast du mit einem Chatbot gesprochen?</h3>
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={busy} onClick={() => void answer("bot")}>Ja, mit einem Chatbot</Button>
+                <Button variant="outline" disabled={busy} onClick={() => void answer("human")}>Nein, mit einem Menschen</Button>
+              </div>
+            </section>)}
           </>}
         </>}
       </main>

@@ -1,11 +1,23 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type TestStatus = "registration" | "running" | "ended";
-export type Participant = { id: string; name: string; grp: "A" | "B" | null; pair_id: string | null };
-export type TuringTest = { id: string; status: TestStatus; created_at: string; bot_context: string; participants: Participant[] };
-export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
+export type Guess = "bot" | "human";
+export type Participant = { id: string; name: string; grp: "A" | "B" | null; pair_id: string | null; guess: Guess | null };
+export type TuringTest = { id: string; status: TestStatus; created_at: string; bot_context: string; message_limit: number; participants: Participant[] };
+export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; message_limit?: number; guess?: Guess | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
 
 export const MAX_BOT_CONTEXT_LENGTH = 8000;
+export const MIN_MESSAGE_LIMIT = 1;
+export const MAX_MESSAGE_LIMIT = 200;
+export const validMessageLimit = (limit: number) => Number.isInteger(limit) && limit >= MIN_MESSAGE_LIMIT && limit <= MAX_MESSAGE_LIMIT;
+/** The limit counts every message in a conversation, from both sides. */
+export const chatFinished = (status: TestStatus, messageCount: number, limit?: number) =>
+  status === "ended" || (status === "running" && limit != null && messageCount >= limit);
+/** Group A talks to the chatbot, group B to another person. */
+export const guessCorrect = (p: Pick<Participant, "grp" | "guess">) =>
+  p.guess == null || p.grp == null ? null : (p.guess === "bot") === (p.grp === "A");
+export const partnerOf = (p: Participant, all: Participant[]) =>
+  p.pair_id ? all.find((x) => x.pair_id === p.pair_id && x.id !== p.id) ?? null : null;
 export const validTestId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 export const chatbotSystemPrompt = (basePrompt: string, context?: string | null) => {
   const currentInformation = context?.trim();
@@ -16,16 +28,18 @@ export const chatbotSystemPrompt = (basePrompt: string, context?: string | null)
 export const validGuestName = (name: string) => name.trim().length >= 1 && name.trim().length <= 80;
 export const testLink = (id: string) => `${window.location.origin}/turing/${id}`;
 
-export async function adminAction(action: "list" | "create" | "start" | "stop" | "save_context", testId?: string, context?: string) {
-  if (action === "save_context" && !testId) throw new Error("Test not found");
+export async function adminAction(action: "list" | "create" | "start" | "stop" | "save_context" | "save_limit", testId?: string, context?: string, limit?: number) {
+  if ((action === "save_context" || action === "save_limit") && !testId) throw new Error("Test not found");
   const { data, error } = action === "save_context"
     ? await supabase.rpc("turing_set_context", { p_test: testId!, p_context: context ?? "" })
+    : action === "save_limit"
+    ? await supabase.rpc("turing_set_limit", { p_test: testId!, p_limit: limit ?? 0 })
     : await supabase.rpc("turing_admin", { p_action: action, p_test: testId });
   if (error) throw new Error(error.message);
   return data as unknown as { created_id: string | null; tests: TuringTest[] };
 }
 
-export async function guestAction(action: "info" | "register" | "state" | "send", testId: string, token?: string, name?: string, content?: string) {
+export async function guestAction(action: "info" | "register" | "state" | "send" | "guess", testId: string, token?: string, name?: string, content?: string) {
   const { data, error } = await supabase.rpc("turing_guest", { p_action: action, p_test: testId, p_token: token, p_name: name, p_content: content });
   if (error) throw new Error(error.message);
   return data as unknown as GuestState;

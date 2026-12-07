@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, Loader2, Play, Plus, Save, Square, Users } from "lucide-react";
+import { Bot, Check, Copy, ExternalLink, Loader2, Play, Plus, Save, Square, User, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUserRole } from "@/hooks/useUserRole";
-import { adminAction, MAX_BOT_CONTEXT_LENGTH, testLink, validTestId, type TuringTest } from "@/lib/turing";
+import { adminAction, guessCorrect, MAX_BOT_CONTEXT_LENGTH, MAX_MESSAGE_LIMIT, MIN_MESSAGE_LIMIT, partnerOf, testLink, validMessageLimit, validTestId, type TuringTest } from "@/lib/turing";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -16,6 +16,7 @@ const TuringTestSection = () => {
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
   const [contextDraft, setContextDraft] = useState("");
+  const [limitDraft, setLimitDraft] = useState("");
   const refresh = useCallback(async () => {
     try {
       const data = await adminAction("list");
@@ -30,18 +31,22 @@ const TuringTestSection = () => {
     const interval = setInterval(() => void refresh(), 3000);
     return () => clearInterval(interval);
   }, [loading, isAdmin, refresh]);
-  const act = async (action: "create" | "start" | "stop" | "save_context") => {
+  const act = async (action: "create" | "start" | "stop" | "save_context" | "save_limit") => {
     setBusy(true);
     try {
-      const data = await adminAction(action, selected ?? undefined, contextDraft);
+      const data = await adminAction(action, selected ?? undefined, contextDraft, Number(limitDraft));
       setTests(data.tests);
       if (data.created_id) setSelected(data.created_id);
-      toast.success(action === "create" ? "Test erstellt" : action === "start" ? "Test gestartet" : action === "stop" ? "Test beendet" : "Kontext gespeichert");
+      toast.success(action === "create" ? "Test erstellt" : action === "start" ? "Test gestartet" : action === "stop" ? "Test beendet" : action === "save_limit" ? "Nachrichtenlimit gespeichert" : "Kontext gespeichert");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Aktion fehlgeschlagen"); }
     finally { setBusy(false); }
   };
   const test = tests.find((t) => t.id === selected);
   useEffect(() => { setContextDraft(test?.bot_context ?? ""); }, [test?.id, test?.bot_context]);
+  useEffect(() => { setLimitDraft(test ? String(test.message_limit) : ""); }, [test?.id, test?.message_limit]);
+  const started = !!test && test.status !== "registration";
+  const answered = test?.participants.filter((p) => p.guess) ?? [];
+  const correct = answered.filter((p) => guessCorrect(p)).length;
   if (loading) return <Loader2 className="animate-spin text-primary" />;
   if (!isAdmin) return <form className="space-y-4" onSubmit={(e) => {
     e.preventDefault();
@@ -109,6 +114,16 @@ const TuringTestSection = () => {
           <Button size="sm" disabled={busy || contextDraft === test.bot_context} onClick={() => void act("save_context")}><Save className="w-4 h-4 mr-2" />Kontext speichern</Button>
         </div>
       </section>
+      <section className="border-t border-border pt-5 space-y-3">
+        <div>
+          <label htmlFor="turing-limit" className="text-sm font-medium">Nachrichtenlimit</label>
+          <p className="text-sm text-muted-foreground mt-1">Gesamtzahl der Nachrichten pro Gespräch (beide Seiten zusammen). Danach endet der Chat und die Teilnehmer werden gefragt, ob sie mit einem Chatbot gesprochen haben.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Input id="turing-limit" type="number" inputMode="numeric" min={MIN_MESSAGE_LIMIT} max={MAX_MESSAGE_LIMIT} step={1} value={limitDraft} disabled={test.status === "ended"} onChange={(e) => setLimitDraft(e.target.value)} className="w-28" />
+          <Button size="sm" disabled={busy || test.status === "ended" || !validMessageLimit(Number(limitDraft)) || Number(limitDraft) === test.message_limit} onClick={() => void act("save_limit")}><Save className="w-4 h-4 mr-2" />Limit speichern</Button>
+        </div>
+      </section>
       <section className="border-t border-border pt-5 space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <h3 className="font-semibold flex gap-2 items-center"><Users className="w-4 h-4 text-primary" />Angemeldet: {test.participants.length}</h3>
@@ -116,11 +131,25 @@ const TuringTestSection = () => {
           {test.status === "running" && <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("stop")}><Square className="w-4 h-4 mr-2" />Beenden</Button>}
         </div>
         {test.participants.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine Anmeldungen.</p> : <ul className="divide-y divide-border">
-          {test.participants.map((p) => <li key={p.id} className="py-2 flex flex-wrap justify-between gap-2 text-sm">
-            <span className="break-words min-w-0">{p.name}</span>
-            {p.grp && <span className="text-muted-foreground">Gruppe {p.grp}{p.pair_id ? ` · Paar ${Array.from(new Set(test.participants.filter((x) => x.pair_id).map((x) => x.pair_id))).indexOf(p.pair_id) + 1}` : " (Chatbot)"}</span>}
-          </li>)}
+          {test.participants.map((p) => {
+            const partner = partnerOf(p, test.participants);
+            const right = guessCorrect(p);
+            return <li key={p.id} className="py-3 grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-4 text-sm">
+              <span className="break-words min-w-0 font-medium">{p.name}</span>
+              {started && p.grp && <span className="flex items-center gap-2 text-muted-foreground min-w-0">
+                {p.grp === "A" ? <Bot className="w-4 h-4 shrink-0 text-primary" /> : <User className="w-4 h-4 shrink-0 text-primary" />}
+                <span className="break-words min-w-0">{p.grp === "A" ? "spricht mit dem Chatbot" : `spricht mit ${partner?.name ?? "einem Menschen"}`}</span>
+              </span>}
+              {started && p.grp && <span className="flex items-center gap-2 min-w-0 sm:justify-end">
+                {p.guess == null ? <span className="text-muted-foreground">Noch keine Antwort</span> : <>
+                  {right ? <Check className="w-4 h-4 shrink-0 text-primary" /> : <X className="w-4 h-4 shrink-0 text-destructive" />}
+                  <span>Vermutung: {p.guess === "bot" ? "Chatbot" : "Mensch"} ({right ? "richtig" : "falsch"})</span>
+                </>}
+              </span>}
+            </li>;
+          })}
         </ul>}
+        {started && <p className="text-sm text-muted-foreground">Antworten: {answered.length} von {test.participants.length}{answered.length > 0 ? ` · richtig: ${correct}` : ""}</p>}
       </section>
     </> : !error && <p className="text-sm text-muted-foreground">Noch keine Tests.</p>}
   </div>;
