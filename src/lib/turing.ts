@@ -4,16 +4,22 @@ export type TestStatus = "registration" | "running" | "ended";
 export type Guess = "bot" | "human";
 export type Participant = { id: string; name: string; grp: "A" | "B" | null; pair_id: string | null; guess: Guess | null };
 export type TuringTest = { id: string; status: TestStatus; created_at: string; bot_context: string; message_limit: number; participants: Participant[] };
-export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; message_limit?: number; guess?: Guess | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
+export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; message_limit?: number; guess?: Guess | null; my_turn?: boolean | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
 
 export const MAX_BOT_CONTEXT_LENGTH = 8000;
 export const MIN_MESSAGE_LIMIT = 1;
 export const MAX_MESSAGE_LIMIT = 200;
 export const validMessageLimit = (limit: number) => Number.isInteger(limit) && limit >= MIN_MESSAGE_LIMIT && limit <= MAX_MESSAGE_LIMIT;
-/** The limit is per participant: each side may send `limit` messages; the chat stops once both have. */
+/** The limit is per participant: each side may send `limit` messages. */
 export const limitReached = (sent: number, limit?: number) => limit != null && sent >= limit;
-export const chatFinished = (status: TestStatus, sentByMe: number, sentByPartner: number, limit?: number) =>
-  status === "ended" || (status === "running" && limitReached(sentByMe, limit) && limitReached(sentByPartner, limit));
+/** A participant's chat is over, and the bot/human question is asked, right after their own last message. */
+export const chatFinished = (status: TestStatus, sentByMe: number, limit?: number) =>
+  status === "ended" || (status === "running" && limitReached(sentByMe, limit));
+/** Every sent message shows a sending animation this long; the message itself goes out at once. */
+export const SENDING_MS = 3000;
+/** A chatbot reply is never shown sooner than this after pressing send (sending animation + 4 s pause). */
+export const MIN_BOT_REPLY_MS = 7000;
+export const botReplyWait = (elapsedMs: number) => Math.max(0, MIN_BOT_REPLY_MS - elapsedMs);
 /** Group A talks to the chatbot, group B to another person. */
 export const guessCorrect = (p: Pick<Participant, "grp" | "guess">) =>
   p.guess == null || p.grp == null ? null : (p.guess === "bot") === (p.grp === "A");

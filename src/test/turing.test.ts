@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
 
 describe("Turing guest registration", () => {
   it("requires a participant name", () => {
@@ -33,19 +33,30 @@ describe("Turing message limit", () => {
     expect(limitReached(9, 10)).toBe(false);
     expect(limitReached(10, 10)).toBe(true);
   });
-  it("stops the chat only once both sides have sent all their messages", () => {
-    expect(chatFinished("running", 10, 9, 10)).toBe(false);
-    expect(chatFinished("running", 10, 10, 10)).toBe(true);
+  it("asks the question right after the participant's own last message", () => {
+    expect(chatFinished("running", 9, 10)).toBe(false);
+    expect(chatFinished("running", 10, 10)).toBe(true);
   });
   it("stops the chat when the admin ends the test", () => {
-    expect(chatFinished("ended", 0, 0, 10)).toBe(true);
-    expect(chatFinished("registration", 50, 50, 10)).toBe(false);
+    expect(chatFinished("ended", 0, 10)).toBe(true);
+    expect(chatFinished("registration", 50, 10)).toBe(false);
   });
   it("accepts only whole limits from 1 to 200", () => {
     expect(validMessageLimit(0)).toBe(false);
     expect(validMessageLimit(2.5)).toBe(false);
     expect(validMessageLimit(200)).toBe(true);
     expect(validMessageLimit(201)).toBe(false);
+  });
+});
+
+describe("Turing chat pauses", () => {
+  it("shows the sending animation for 3 seconds", () => {
+    expect(SENDING_MS).toBe(3000);
+  });
+  it("holds a chatbot reply until 7 seconds after pressing send", () => {
+    expect(botReplyWait(1500)).toBe(5500);
+    expect(botReplyWait(7000)).toBe(0);
+    expect(botReplyWait(12000)).toBe(0);
   });
 });
 

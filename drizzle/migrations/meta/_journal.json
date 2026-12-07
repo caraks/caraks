@@ -29,6 +29,13 @@
       "when": 1796648174071,
       "tag": "0003_turing_limit_per_participant",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796649280205,
+      "tag": "0004_turing_strict_turns",
+      "breakpoints": true
     }
   ]
 }
