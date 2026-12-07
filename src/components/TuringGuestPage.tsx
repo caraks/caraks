@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -31,6 +31,8 @@ const TuringGuestPage = () => {
   const [pendingText, setPendingText] = useState("");
   const [awaitingBot, setAwaitingBot] = useState(false);
   const sendTimer = useRef<number | undefined>(undefined);
+  const [questionHeld, setQuestionHeld] = useState(false);
+  const questionTimer = useRef<number | undefined>(undefined);
   const bottom = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
@@ -52,7 +54,7 @@ const TuringGuestPage = () => {
     const interval = setInterval(() => void refresh(), 3000);
     return () => { clearInterval(interval); };
   }, [refresh]);
-  useEffect(() => () => { abort.current?.abort(); window.clearTimeout(sendTimer.current); }, []);
+  useEffect(() => () => { abort.current?.abort(); window.clearTimeout(sendTimer.current); window.clearTimeout(questionTimer.current); }, []);
   useEffect(() => { localStorage.setItem(`${storageKey}:chat`, JSON.stringify(messages)); }, [messages, storageKey]);
   useEffect(() => { bottom.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, state?.messages?.length, sending, awaitingBot]);
 
@@ -77,7 +79,8 @@ const TuringGuestPage = () => {
   const running = state?.status === "running";
   const canSend = running && !!token && !busy && !sending && myTurn && !outOfMessages;
   // The question follows the participant's own last message, once its sending animation is over.
-  const finished = !!state && !!state.kind && !sending && chatFinished(state.status, sentByMe, state.message_limit);
+  // A random pause follows before asking; ending the test asks at once.
+  const finished = !!state && !!state.kind && !sending && (state.status === "ended" || !questionHeld) && chatFinished(state.status, sentByMe, state.message_limit);
   const answer = async (guess: Guess) => {
     if (!token || busy) return;
     setBusy(true);
@@ -93,13 +96,20 @@ const TuringGuestPage = () => {
     setSending(true);
     window.clearTimeout(sendTimer.current);
     sendTimer.current = window.setTimeout(() => setSending(false), SENDING_MS);
+    if (limitReached(sentByMe + 1, state.message_limit)) {
+      setQuestionHeld(true);
+      window.clearTimeout(questionTimer.current);
+      questionTimer.current = window.setTimeout(() => setQuestionHeld(false), SENDING_MS + questionWait());
+    }
     if (state.kind === "peer") {
       // The message goes out at once; only the animation lasts.
       setPendingText(text);
       try { setState(await guestAction("send", testId, token, undefined, text)); }
       catch (e) {
         window.clearTimeout(sendTimer.current);
+        window.clearTimeout(questionTimer.current);
         setSending(false);
+        setQuestionHeld(false);
         setInput(text);
         toast.error(e instanceof Error && e.message.includes("Not your turn") ? "Dein Gesprächspartner ist an der Reihe." : "Senden fehlgeschlagen. Bitte erneut versuchen.");
         void refresh();

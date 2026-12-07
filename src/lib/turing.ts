@@ -19,6 +19,10 @@ export const chatFinished = (status: TestStatus, sentByMe: number, limit?: numbe
 export const SENDING_MS = 3000;
 /** A chatbot reply is never shown sooner than this after pressing send (sending animation + 4 s pause). */
 export const MIN_BOT_REPLY_MS = 7000;
+/** After a participant's last message (and its sending animation) the bot/human question waits a random 3–8 s. */
+export const MIN_QUESTION_WAIT_MS = 3000;
+export const MAX_QUESTION_WAIT_MS = 8000;
+export const questionWait = (random = Math.random()) => Math.round(MIN_QUESTION_WAIT_MS + random * (MAX_QUESTION_WAIT_MS - MIN_QUESTION_WAIT_MS));
 export const botReplyWait = (elapsedMs: number) => Math.max(0, MIN_BOT_REPLY_MS - elapsedMs);
 /** Group A talks to the chatbot, group B to another person. */
 export const guessCorrect = (p: Pick<Participant, "grp" | "guess">) =>

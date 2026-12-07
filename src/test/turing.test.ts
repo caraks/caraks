@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
 
 describe("Turing guest registration", () => {
   it("requires a participant name", () => {
@@ -52,6 +52,12 @@ describe("Turing message limit", () => {
 describe("Turing chat pauses", () => {
   it("shows the sending animation for 3 seconds", () => {
     expect(SENDING_MS).toBe(3000);
+  });
+  it("waits a random 3 to 8 seconds before asking whether it was a chatbot", () => {
+    expect(questionWait(0)).toBe(3000);
+    expect(questionWait(0.5)).toBe(5500);
+    expect(questionWait(0.999999)).toBeLessThanOrEqual(8000);
+    for (let i = 0; i < 50; i++) { const w = questionWait(); expect(w).toBeGreaterThanOrEqual(3000); expect(w).toBeLessThanOrEqual(8000); }
   });
   it("holds a chatbot reply until 7 seconds after pressing send", () => {
     expect(botReplyWait(1500)).toBe(5500);
