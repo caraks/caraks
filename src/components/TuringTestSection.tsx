@@ -117,7 +117,7 @@ const TuringTestSection = () => {
       <section className="border-t border-border pt-5 space-y-3">
         <div>
           <label htmlFor="turing-limit" className="text-sm font-medium">Nachrichtenlimit</label>
-          <p className="text-sm text-muted-foreground mt-1">Gesamtzahl der Nachrichten pro Gespräch (beide Seiten zusammen). Danach endet der Chat und die Teilnehmer werden gefragt, ob sie mit einem Chatbot gesprochen haben.</p>
+          <p className="text-sm text-muted-foreground mt-1">Anzahl der Nachrichten, die jeder Teilnehmer senden darf (Antworten der Gegenseite zählen nicht mit). Danach endet der Chat und die Teilnehmer werden gefragt, ob sie mit einem Chatbot gesprochen haben.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Input id="turing-limit" type="number" inputMode="numeric" min={MIN_MESSAGE_LIMIT} max={MAX_MESSAGE_LIMIT} step={1} value={limitDraft} disabled={test.status === "ended"} onChange={(e) => setLimitDraft(e.target.value)} className="w-28" />

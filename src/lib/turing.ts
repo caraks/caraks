@@ -10,9 +10,10 @@ export const MAX_BOT_CONTEXT_LENGTH = 8000;
 export const MIN_MESSAGE_LIMIT = 1;
 export const MAX_MESSAGE_LIMIT = 200;
 export const validMessageLimit = (limit: number) => Number.isInteger(limit) && limit >= MIN_MESSAGE_LIMIT && limit <= MAX_MESSAGE_LIMIT;
-/** The limit counts every message in a conversation, from both sides. */
-export const chatFinished = (status: TestStatus, messageCount: number, limit?: number) =>
-  status === "ended" || (status === "running" && limit != null && messageCount >= limit);
+/** The limit is per participant: each side may send `limit` messages; the chat stops once both have. */
+export const limitReached = (sent: number, limit?: number) => limit != null && sent >= limit;
+export const chatFinished = (status: TestStatus, sentByMe: number, sentByPartner: number, limit?: number) =>
+  status === "ended" || (status === "running" && limitReached(sentByMe, limit) && limitReached(sentByPartner, limit));
 /** Group A talks to the chatbot, group B to another person. */
 export const guessCorrect = (p: Pick<Participant, "grp" | "guess">) =>
   p.guess == null || p.grp == null ? null : (p.guess === "bot") === (p.grp === "A");

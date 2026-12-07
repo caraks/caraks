@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { chatFinished, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -66,8 +66,11 @@ const TuringGuestPage = () => {
     finally { setBusy(false); }
   };
 
-  const chatLength = state?.kind === "peer" ? state.messages?.length ?? 0 : messages.length;
-  const finished = !!state && !!state.kind && !busy && chatFinished(state.status, chatLength, state.message_limit);
+  const sentByMe = state?.kind === "peer" ? (state.messages ?? []).filter((m) => m.mine).length : messages.filter((m) => m.role === "user").length;
+  // The chatbot answers every message, so its side is done as soon as the participant's is.
+  const sentByPartner = state?.kind === "peer" ? (state.messages ?? []).filter((m) => !m.mine).length : sentByMe;
+  const outOfMessages = limitReached(sentByMe, state?.message_limit);
+  const finished = !!state && !!state.kind && !busy && chatFinished(state.status, sentByMe, sentByPartner, state.message_limit);
   const answer = async (guess: Guess) => {
     if (!token || busy) return;
     setBusy(true);
@@ -77,7 +80,7 @@ const TuringGuestPage = () => {
   };
   const send = async () => {
     const text = input.trim();
-    if (!text || busy || !token || state?.status !== "running" || finished) return;
+    if (!text || busy || !token || state?.status !== "running" || outOfMessages) return;
     setBusy(true);
     try {
       if (state.kind === "peer") {
@@ -87,7 +90,6 @@ const TuringGuestPage = () => {
         const next: Message[] = [...messages, { role: "user", content: text }];
         setMessages(next);
         setInput("");
-        if (state.message_limit != null && next.length >= state.message_limit) return;
         const controller = new AbortController();
         abort.current = controller;
         const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/explain-chat`, {
@@ -151,10 +153,10 @@ const TuringGuestPage = () => {
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}<div ref={bottom} />
               </div>
               <div className="flex gap-2">
-                <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={state.status !== "running" || finished} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-                <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={busy || !input.trim() || state.status !== "running" || finished} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
+                <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={state.status !== "running" || outOfMessages} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
+                <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={busy || !input.trim() || state.status !== "running" || outOfMessages} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
               </div>
-              {state.status === "running" && state.message_limit != null && !finished && <p className="text-xs text-muted-foreground">Nachricht {Math.min(chatLength, state.message_limit)} von {state.message_limit}</p>}
+              {state.status === "running" && state.message_limit != null && !finished && <p className="text-xs text-muted-foreground">{outOfMessages && !busy ? "Du hast alle deine Nachrichten gesendet. Warte auf die letzten Nachrichten deines Gesprächspartners…" : `Deine Nachrichten: ${Math.min(sentByMe, state.message_limit)} von ${state.message_limit}`}</p>}
             </div>
             {finished && (state.guess ? <p role="status" className="border-t border-border pt-6">Danke! Deine Antwort wurde gespeichert: {state.guess === "bot" ? "Chatbot" : "Mensch"}.</p> : <section aria-labelledby="guess-title" className="border-t border-border pt-6 space-y-4">
               <h3 id="guess-title" className="text-lg font-semibold">Das Gespräch ist beendet. Hast du mit einem Chatbot gesprochen?</h3>

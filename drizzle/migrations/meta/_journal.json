@@ -22,6 +22,13 @@
       "when": 1796648019422,
       "tag": "0002_turing_message_limit_and_guess",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796648174071,
+      "tag": "0003_turing_limit_per_participant",
+      "breakpoints": true
     }
   ]
 }
