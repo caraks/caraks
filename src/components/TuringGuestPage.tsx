@@ -44,6 +44,19 @@ const TuringGuestPage = () => {
   const [questionHeld, setQuestionHeld] = useState(false);
   const questionTimer = useRef<number | undefined>(undefined);
   const bottom = useRef<HTMLDivElement>(null);
+  const messageInput = useRef<HTMLTextAreaElement>(null);
+  const scrollToMessageInput = useCallback(() => {
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    const field = messageInput.current;
+    if (!field) return;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const height = viewport?.height ?? window.innerHeight;
+    const rect = field.getBoundingClientRect();
+    if (rect.top < top + 16 || rect.bottom > top + height - 16) {
+      field.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }, []);
   const abort = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
     if (!validTestId(testId)) { setError("Dieser Test-Link ist ungültig."); return; }
@@ -72,7 +85,12 @@ const TuringGuestPage = () => {
   }, [state?.guess, state?.reveal_at]);
   useEffect(() => () => { abort.current?.abort(); window.clearTimeout(sendTimer.current); window.clearTimeout(questionTimer.current); }, []);
   useEffect(() => { localStorage.setItem(`${storageKey}:chat`, JSON.stringify(messages)); }, [messages, storageKey]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, state?.messages?.length, sending, awaitingBot]);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      const history = bottom.current?.parentElement;
+      if (history) history.scrollTop = history.scrollHeight;
+    } else bottom.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [messages, state?.messages?.length, sending, awaitingBot]);
 
   const register = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -97,6 +115,18 @@ const TuringGuestPage = () => {
   // The question follows the participant's own last message, once its sending animation is over.
   // A random pause follows before asking; ending the test asks at once.
    const finished = !!state && (!!state.guess || (!!state.kind && !sending && (state.status === "ended" || !questionHeld) && chatFinished(state.status, sentByMe, state.message_limit)));
+  useEffect(() => {
+    if (!running || finished) return;
+    const frame = window.requestAnimationFrame(scrollToMessageInput);
+    const onResize = () => scrollToMessageInput();
+    window.visualViewport?.addEventListener("resize", onResize);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.visualViewport?.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [running, finished, messages, state?.messages?.length, sending, awaitingBot, scrollToMessageInput]);
   const answer = async (guess: Guess) => {
     if (!token || busy) return;
     setBusy(true);
@@ -225,7 +255,7 @@ const TuringGuestPage = () => {
                 {waitingForPartner && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Dein Gesprächspartner ist an der Reihe…</p>}<div ref={bottom} />
               </div>
               <div className="flex gap-2">
-                <Textarea aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={!canSend} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
+                <Textarea ref={messageInput} aria-label="Nachricht" placeholder="Nachricht schreiben…" className="min-h-[40px] max-h-[80px] resize-none" value={input} maxLength={2000} disabled={!canSend} onFocus={scrollToMessageInput} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
                 <Button size="icon" title="Senden" aria-label="Senden" className="shrink-0" disabled={!input.trim() || !canSend} onClick={() => void send()}><Send className="w-4 h-4" /></Button>
               </div>
               {running && state.message_limit != null && <p className="text-xs text-muted-foreground">Deine Nachrichten: {Math.min(sentByMe, state.message_limit)} von {state.message_limit}</p>}
