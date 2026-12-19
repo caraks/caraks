@@ -35,6 +35,8 @@
     --ring: 230 75% 60%;
     --qr-paper: 0 0% 100%;
     --qr-ink: 0 0% 0%;
+    --turing-correct: 160 72% 60%;
+    --turing-wrong: 12 92% 72%;
 
     --radius: 1rem;
 
@@ -101,6 +103,46 @@
     background: hsl(var(--qr-paper));
     color: hsl(var(--qr-ink));
   }
+  .turing-result {
+    border-color: hsl(var(--result-color) / 0.45);
+    background: radial-gradient(ellipse at top, hsl(var(--result-color) / 0.16), hsl(var(--card) / 0.95) 75%);
+    box-shadow: 0 0 70px hsl(var(--result-color) / 0.12);
+    animation: turing-reveal 650ms ease-out both;
+  }
+  .turing-result-correct { --result-color: var(--turing-correct); }
+  .turing-result-wrong { --result-color: var(--turing-wrong); }
+  .turing-result-emblem, .turing-result-verdict { color: hsl(var(--result-color)); }
+  .turing-result-emblem {
+    border-color: hsl(var(--result-color) / 0.5);
+    background: hsl(var(--result-color) / 0.12);
+  }
+  .turing-result-correct .turing-result-emblem { animation: turing-celebrate 850ms ease-out both; }
+  .turing-result-wrong .turing-result-emblem { animation: turing-sway 700ms ease-out both; }
+  .turing-result-spark { animation: turing-sparkle 1200ms ease-in-out 2; }
+  .turing-result-spark:last-child { animation-delay: 180ms; }
+  @media (prefers-reduced-motion: reduce) {
+    .turing-result, .turing-result-emblem, .turing-result-spark { animation: none !important; }
+  }
+}
+
+@keyframes turing-reveal {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes turing-celebrate {
+  0% { transform: scale(0.5) rotate(-15deg); }
+  60% { transform: scale(1.12) rotate(5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes turing-sway {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+}
+@keyframes turing-sparkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.75); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 
 /* Starry sky background */

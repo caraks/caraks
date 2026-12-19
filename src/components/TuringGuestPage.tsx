@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Atom, Loader2, Send, Users } from "lucide-react";
+import { Atom, Check, Loader2, Send, Sparkles, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -191,9 +191,13 @@ const TuringGuestPage = () => {
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">{state.name}</h2><span className="text-sm text-muted-foreground">{state.status === "registration" ? "Angemeldet" : state.status === "running" ? "Test läuft" : "Test beendet"}</span></div>
           {state.status === "registration" ? <div className="flex gap-3 items-center border-t border-border py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /><p>Angemeldet. Warte auf den Start des Turing Tests…</p></div> : <>
             {finished ? <section aria-labelledby="guess-title" className="min-h-[60vh] flex flex-col items-center justify-center gap-8 text-center">
-              {state.guess ? revealReady(state, now) ? <div role="status" className="space-y-4">
+              {state.guess ? revealReady(state, now) ? <div role="status" className={`turing-result ${state.guess === state.actual_partner ? "turing-result-correct" : "turing-result-wrong"} relative isolate w-full max-w-xl rounded-3xl border px-6 py-10 sm:px-10 space-y-6`}>
+                <div aria-hidden="true" className="turing-result-emblem relative mx-auto flex h-24 w-24 items-center justify-center rounded-full border">
+                  {state.guess === state.actual_partner ? <Check className="h-12 w-12" strokeWidth={3} /> : <X className="h-12 w-12" strokeWidth={3} />}
+                  {state.guess === state.actual_partner && <><Sparkles className="turing-result-spark absolute -right-5 -top-3 h-7 w-7" /><Sparkles className="turing-result-spark absolute -bottom-2 -left-5 h-5 w-5" /></>}
+                </div>
                 <h3 id="guess-title" className="text-3xl sm:text-4xl font-semibold">Du hast mit {state.actual_partner === "bot" ? "einem Chatbot" : "einem Menschen"} gesprochen.</h3>
-                <p className="text-xl">{state.guess === state.actual_partner ? "Deine Antwort war richtig." : "Deine Antwort war falsch."}</p>
+                <p className="turing-result-verdict text-xl font-semibold">{state.guess === state.actual_partner ? "Deine Antwort war richtig." : "Deine Antwort war falsch."}</p>
               </div> : <div role="status" className="flex flex-col items-center gap-6">
                 <Loader2 aria-hidden="true" className="w-12 h-12 animate-spin text-primary motion-reduce:animate-none" />
                 <h3 id="guess-title" className="text-2xl font-semibold">Deine Antwort wird geprüft…</h3>
