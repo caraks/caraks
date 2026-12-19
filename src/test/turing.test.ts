@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+
+describe("Turing shared reveal", () => {
+  const completed = { status: "running" as const, guess: "bot" as const, actual_partner: "bot" as const, all_finished: true, reveal_at: "2026-12-19T07:00:00.000Z" };
+  const revealTime = Date.parse(completed.reveal_at);
+  it("waits until every participant has answered", () => {
+    expect(revealReady({ ...completed, all_finished: false }, revealTime)).toBe(false);
+    expect(revealReady(completed, revealTime)).toBe(true);
+  });
+  it("reveals at the same timestamp for human and chatbot participants", () => {
+    for (const actual_partner of ["bot", "human"] as const) {
+      expect(revealReady({ ...completed, actual_partner }, revealTime - 1)).toBe(false);
+      expect(revealReady({ ...completed, actual_partner }, revealTime)).toBe(true);
+    }
+  });
+  it("requires a saved decision and truth even if the test was ended", () => {
+    expect(revealReady({ ...completed, status: "ended", guess: null }, revealTime)).toBe(false);
+    expect(revealReady({ ...completed, actual_partner: null }, revealTime)).toBe(false);
+    expect(revealReady({ ...completed, reveal_at: null }, revealTime)).toBe(false);
+  });
+  it("reveals immediately after a reload past the shared timestamp", () => {
+    expect(revealReady(JSON.parse(JSON.stringify(completed)), revealTime + 60000)).toBe(true);
+  });
+});
 
 describe("Turing guest registration", () => {
   it("requires a participant name", () => {

@@ -43,6 +43,13 @@
       "when": 1796656095889,
       "tag": "0005_tighten_open_access_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797662468396,
+      "tag": "0006_turing_shared_reveal",
+      "breakpoints": true
     }
   ]
 }

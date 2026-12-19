@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -20,6 +20,7 @@ const TuringGuestPage = () => {
   const storageKey = `turing-guest:${testId}`;
   const [token, setToken] = useState<string | undefined>(() => localStorage.getItem(storageKey) ?? undefined);
   const [state, setState] = useState<GuestState | null>(null);
+  const [now, setNow] = useState(Date.now);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,9 +52,15 @@ const TuringGuestPage = () => {
   }, [testId, token, storageKey]);
   useEffect(() => {
     void refresh();
-    const interval = setInterval(() => void refresh(), 3000);
+    const interval = setInterval(() => void refresh(), state?.guess ? 500 : 3000);
     return () => { clearInterval(interval); };
-  }, [refresh]);
+  }, [refresh, state?.guess]);
+  useEffect(() => {
+    if (!state?.guess || !state.reveal_at) return;
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(interval);
+  }, [state?.guess, state?.reveal_at]);
   useEffect(() => () => { abort.current?.abort(); window.clearTimeout(sendTimer.current); window.clearTimeout(questionTimer.current); }, []);
   useEffect(() => { localStorage.setItem(`${storageKey}:chat`, JSON.stringify(messages)); }, [messages, storageKey]);
   useEffect(() => { bottom.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, state?.messages?.length, sending, awaitingBot]);
@@ -80,7 +87,7 @@ const TuringGuestPage = () => {
   const canSend = running && !!token && !busy && !sending && myTurn && !outOfMessages;
   // The question follows the participant's own last message, once its sending animation is over.
   // A random pause follows before asking; ending the test asks at once.
-  const finished = !!state && !!state.kind && !sending && (state.status === "ended" || !questionHeld) && chatFinished(state.status, sentByMe, state.message_limit);
+   const finished = !!state && (!!state.guess || (!!state.kind && !sending && (state.status === "ended" || !questionHeld) && chatFinished(state.status, sentByMe, state.message_limit)));
   const answer = async (guess: Guess) => {
     if (!token || busy) return;
     setBusy(true);
@@ -175,7 +182,14 @@ const TuringGuestPage = () => {
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">{state.name}</h2><span className="text-sm text-muted-foreground">{state.status === "registration" ? "Angemeldet" : state.status === "running" ? "Test läuft" : "Test beendet"}</span></div>
           {state.status === "registration" ? <div className="flex gap-3 items-center border-t border-border py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /><p>Angemeldet. Warte auf den Start des Turing Tests…</p></div> : <>
             {finished ? <section aria-labelledby="guess-title" className="min-h-[60vh] flex flex-col items-center justify-center gap-8 text-center">
-              {state.guess ? <p role="status" id="guess-title" className="text-xl">Danke! Deine Antwort wurde gespeichert: {state.guess === "bot" ? "Ja" : "Nein"}.</p> : <>
+              {state.guess ? revealReady(state, now) ? <div role="status" className="space-y-4">
+                <h3 id="guess-title" className="text-3xl sm:text-4xl font-semibold">Du hast mit {state.actual_partner === "bot" ? "einem Chatbot" : "einem Menschen"} gesprochen.</h3>
+                <p className="text-xl">{state.guess === state.actual_partner ? "Deine Antwort war richtig." : "Deine Antwort war falsch."}</p>
+              </div> : <div role="status" className="flex flex-col items-center gap-6">
+                <Loader2 aria-hidden="true" className="w-12 h-12 animate-spin text-primary motion-reduce:animate-none" />
+                <h3 id="guess-title" className="text-2xl font-semibold">Deine Antwort wird geprüft…</h3>
+                <p className="text-muted-foreground">Wir warten, bis alle ihre Antwort abgegeben haben.</p>
+              </div> : <>
                 <h3 id="guess-title" className="text-3xl sm:text-4xl font-semibold">Ist das Chatbot?</h3>
                 <div className="flex gap-4">
                   <Button size="lg" className="min-w-28" disabled={busy} onClick={() => void answer("bot")}>Ja</Button>
