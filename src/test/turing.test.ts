@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
+import { serverClockNow, revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, guessCorrect, partnerOf, validMessageLimit, chatbotSystemPrompt, MAX_BOT_CONTEXT_LENGTH, validGuestName, validTestId } from "@/lib/turing";
 
 describe("Turing shared reveal", () => {
   const completed = { status: "running" as const, guess: "bot" as const, actual_partner: "bot" as const, all_finished: true, reveal_at: "2026-12-19T07:00:00.000Z" };
   const revealTime = Date.parse(completed.reveal_at);
+  it("uses elapsed monotonic time instead of fast or slow device clocks", () => {
+    const anchor = { serverMs: revealTime - 5000, receivedMs: 1234 };
+    expect(revealReady(completed, serverClockNow(anchor, 6233))).toBe(false);
+    expect(revealReady(completed, serverClockNow(anchor, 6234))).toBe(true);
+  });
   it("waits until every participant has answered", () => {
     expect(revealReady({ ...completed, all_finished: false }, revealTime)).toBe(false);
     expect(revealReady(completed, revealTime)).toBe(true);

@@ -4,7 +4,7 @@ import { Atom, Loader2, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
+import { serverClockNow, revealReady, messageHidden, HIDDEN_MESSAGE, questionWait, botReplyWait, SENDING_MS, chatFinished, limitReached, chatbotSystemPrompt, guestAction, type Guess, validGuestName, validTestId, type GuestState } from "@/lib/turing";
 import SpeakingAvatar from "./SpeakingAvatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -20,7 +20,16 @@ const TuringGuestPage = () => {
   const storageKey = `turing-guest:${testId}`;
   const [token, setToken] = useState<string | undefined>(() => localStorage.getItem(storageKey) ?? undefined);
   const [state, setState] = useState<GuestState | null>(null);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(0);
+  const clock = useRef({ serverMs: 0, receivedMs: 0 });
+  const applyState = useCallback((next: GuestState) => {
+    const serverMs = Date.parse(next.server_now ?? "");
+    if (Number.isFinite(serverMs)) {
+      clock.current = { serverMs, receivedMs: performance.now() };
+      setNow(serverMs);
+    }
+    setState(next);
+  }, []);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +49,7 @@ const TuringGuestPage = () => {
     if (!validTestId(testId)) { setError("Dieser Test-Link ist ungültig."); return; }
     try {
       const next = await guestAction(token ? "state" : "info", testId, token);
-      setState(next);
+      applyState(next);
       setError("");
     } catch (e) {
       const text = e instanceof Error ? e.message : "Test konnte nicht geladen werden.";
@@ -49,7 +58,7 @@ const TuringGuestPage = () => {
         setToken(undefined);
       } else setError(text.includes("Test not found") ? "Dieser Test wurde nicht gefunden." : "Test konnte nicht geladen werden. Bitte erneut versuchen.");
     }
-  }, [testId, token, storageKey]);
+  }, [testId, token, storageKey, applyState]);
   useEffect(() => {
     void refresh();
     const interval = setInterval(() => void refresh(), state?.guess ? 500 : 3000);
@@ -57,8 +66,8 @@ const TuringGuestPage = () => {
   }, [refresh, state?.guess]);
   useEffect(() => {
     if (!state?.guess || !state.reveal_at) return;
-    setNow(Date.now());
-    const interval = window.setInterval(() => setNow(Date.now()), 100);
+    setNow(serverClockNow(clock.current, performance.now()));
+    const interval = window.setInterval(() => setNow(serverClockNow(clock.current, performance.now())), 100);
     return () => window.clearInterval(interval);
   }, [state?.guess, state?.reveal_at]);
   useEffect(() => () => { abort.current?.abort(); window.clearTimeout(sendTimer.current); window.clearTimeout(questionTimer.current); }, []);
@@ -74,7 +83,7 @@ const TuringGuestPage = () => {
       const next = await guestAction("register", testId, nextToken, name.trim());
       localStorage.setItem(storageKey, nextToken);
       setToken(nextToken);
-      setState(next);
+      applyState(next);
     } catch { toast.error("Anmeldung fehlgeschlagen. Möglicherweise wurde der Test bereits gestartet."); }
     finally { setBusy(false); }
   };
@@ -91,7 +100,7 @@ const TuringGuestPage = () => {
   const answer = async (guess: Guess) => {
     if (!token || busy) return;
     setBusy(true);
-    try { setState(await guestAction("guess", testId, token, undefined, guess)); }
+    try { applyState(await guestAction("guess", testId, token, undefined, guess)); }
     catch { toast.error("Antwort konnte nicht gespeichert werden. Bitte erneut versuchen."); }
     finally { setBusy(false); }
   };
@@ -111,7 +120,7 @@ const TuringGuestPage = () => {
     if (state.kind === "peer") {
       // The message goes out at once; only the animation lasts.
       setPendingText(text);
-      try { setState(await guestAction("send", testId, token, undefined, text)); }
+      try { applyState(await guestAction("send", testId, token, undefined, text)); }
       catch (e) {
         window.clearTimeout(sendTimer.current);
         window.clearTimeout(questionTimer.current);

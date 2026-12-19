@@ -4,10 +4,13 @@ export type TestStatus = "registration" | "running" | "ended";
 export type Guess = "bot" | "human";
 export type Participant = { id: string; name: string; grp: "A" | "B" | null; pair_id: string | null; guess: Guess | null };
 export type TuringTest = { id: string; status: TestStatus; created_at: string; bot_context: string; message_limit: number; participants: Participant[] };
-export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; message_limit?: number; guess?: Guess | null; all_finished?: boolean; reveal_at?: string | null; actual_partner?: Guess | null; my_turn?: boolean | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
+export type GuestState = { status: TestStatus; name?: string; kind?: "bot" | "peer" | null; message_limit?: number; guess?: Guess | null; all_finished?: boolean; server_now?: string; reveal_at?: string | null; actual_partner?: Guess | null; my_turn?: boolean | null; bot_context?: string | null; messages?: { id: string; mine: boolean; content: string }[] };
 
 /** All guests use the same database-selected reveal time, including after reloading. */
-export const revealReady = (state: GuestState, now = Date.now()) =>
+export const serverClockNow = (anchor: { serverMs: number; receivedMs: number }, monotonicMs: number) =>
+  anchor.serverMs + Math.max(0, monotonicMs - anchor.receivedMs);
+
+export const revealReady = (state: GuestState, now: number) =>
   !!state.guess && state.all_finished === true && !!state.actual_partner &&
   !!state.reveal_at && now >= Date.parse(state.reveal_at);
 
